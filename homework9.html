@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A reproducible Poisson process simulation with proofs, and an ordinary least squares comparison of a line and a parabola.">
+  <title>Homework 9 — Poisson Processes and Quadratic Regression — Mattia Livieri</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #192f37;
+      --muted: #4a6069;
+      --accent: #12655a;
+      --border: #d3e2dc;
+      --surface: #fff;
+      --background: #f3f8f5;
+      --soft: #edf5f0;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--background); color: var(--ink); font: 16px/1.65 system-ui, sans-serif; }
+    header, main, footer { max-width: 1060px; margin: auto; padding-inline: 25px; }
+    header { padding-block: 36px 22px; border-bottom: 2px solid var(--accent); }
+    .eyebrow { color: var(--accent); font-weight: 720; font-size: .86rem; letter-spacing: .045em; }
+    h1, h2, h3 { line-height: 1.24; margin: 0; }
+    h1 { margin-block: 7px; font-size: clamp(1.95rem, 4.5vw, 2.8rem); letter-spacing: -.028em; }
+    h2 { font-size: 1.58rem; letter-spacing: -.02em; }
+    h3 { margin-top: 24px; font-size: 1.16rem; }
+    p { margin: 9px 0 14px; }
+    header p { margin: 0; }
+    .muted, figcaption, footer { color: var(--muted); }
+    section { margin-block: 24px; padding: 24px 25px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; }
+    ol { padding-left: 25px; }
+    li { margin-block: 5px; }
+    sub, sup { font-size: .73em; line-height: 0; }
+    .math { font-family: "Cambria Math", "STIX Two Math", Georgia, serif; font-size: 1.08em; }
+    .equations { padding: 9px 13px; margin-block: 10px 15px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 5px; background: var(--soft); line-height: 1.9; overflow-wrap: anywhere; }
+    .equations > div + div { margin-top: 5px; }
+    .table-scroll { overflow-x: auto; margin-block: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: .87rem; font-variant-numeric: tabular-nums; }
+    caption { font-weight: 680; text-align: left; padding-bottom: 6px; }
+    th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--border); }
+    thead th { background: #e8f3ed; vertical-align: bottom; line-height: 1.35; }
+    th:first-child, .dist { text-align: left; }
+    tbody tr:nth-child(even) { background: #f7faf8; }
+    .monte-carlo { min-width: 585px; }
+    .fits { min-width: 460px; }
+    .dataset { min-width: 360px; }
+    .accent { color: var(--accent); font-weight: 730; }
+    .controls { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 15px; padding: 12px 14px; margin-top: 16px; background: var(--soft); border-radius: 6px; }
+    label { display: grid; gap: 4px; font-size: .86rem; font-weight: 650; }
+    button, input { min-height: 38px; font: inherit; border-radius: 5px; }
+    input { width: 8rem; max-width: 100%; border: 1px solid #aebfb7; padding: 4px 8px; background: #fff; color: var(--ink); }
+    button { background: var(--accent); color: white; border: 1px solid var(--accent); font-weight: 680; padding: 4px 15px; cursor: pointer; }
+    button:hover { background: #0c5148; }
+    :focus-visible { outline: 2px solid #285e97; outline-offset: 3px; }
+    .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+    figure { min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: 6px; }
+    .figure-title { margin: 0 0 6px; font-weight: 720; }
+    figcaption, .small { font-size: .84rem; }
+    svg { display: block; width: 100%; height: auto; overflow: visible; }
+    .legend { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-block: 5px; font-size: .78rem; }
+    .legend span { display: inline-flex; gap: 5px; align-items: center; }
+    .swatch { display: inline-block; width: 17px; border-top: 2px solid currentColor; }
+    .dashed { border-top-style: dashed; }
+    .point { width: 8px; height: 8px; border: 1px solid currentColor; border-radius: 50%; background: currentColor; }
+    .fit-figure { max-width: 640px; margin: 15px auto; }
+    details { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 8px; }
+    summary { font-weight: 650; cursor: pointer; }
+    pre { overflow-x: auto; background: #f5f8f7; border: 1px solid var(--border); padding: 10px; border-radius: 5px; font-size: .78rem; line-height: 1.5; }
+    footer { padding-bottom: 24px; font-size: .83rem; }
+    a { color: var(--accent); text-underline-offset: 3px; overflow-wrap: anywhere; }
+    @media (max-width: 780px) {
+      .charts { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 520px) {
+      header, main, footer { padding-inline: 13px; }
+      header { padding-top: 24px; }
+      section { margin-block: 15px; padding: 15px 13px; }
+      h2 { font-size: 1.4rem; }
+      figure { padding: 8px; }
+      .controls { gap: 8px 12px; }
+      input { width: 7rem; }
+    }
+    @media print {
+      @page { size: A4; margin: 14mm; }
+      body { background: #fff; font-size: 10pt; }
+      header, main, footer { max-width: none; padding-inline: 0; }
+      header { padding-block: 0 10px; }
+      section { border: 0; margin-block: 12px; padding: 0; }
+      h1 { font-size: 20pt; }
+      h2 { font-size: 14pt; break-after: avoid; }
+      h3 { font-size: 11pt; break-after: avoid; margin-top: 13px; }
+      .controls, details { display: none; }
+      .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      figure, tr, .equations { break-inside: avoid; }
+      .table-scroll { overflow: visible; }
+      table { min-width: 0 !important; font-size: 8pt; }
+      th, td { padding: 4px; }
+      .fit-figure { max-width: 110mm; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <p class="eyebrow">Homework 9 · Mattia Livieri</p>
+    <h1>Poisson Processes and Quadratic Regression</h1>
+    <p class="muted">Arrival and waiting times, least squares with a parabola, and the meaning of R².</p>
+  </header>
+  <main>
+    <section aria-labelledby="poisson-heading">
+      <h2 id="poisson-heading">1. Poisson process simulation</h2>
+      <p>Let <i>N</i>(<i>t</i>) be a homogeneous Poisson counting process of rate λ &gt; 0. It starts at zero, has independent increments, and counts a Poisson(λ<i>h</i>) number of events in an interval of length <i>h</i>. Let <i>T</i><sub>k</sub> be the time of the <i>k</i>th event and set <i>T</i><sub>0</sub> = 0. The gap ending at event <i>k</i> is <i>W</i><sub>k</sub> = <i>T</i><sub>k</sub> − <i>T</i><sub>k−1</sub>.</p>
+
+      <h3>Theory: distribution of an arrival time</h3>
+      <p>The event <i>T</i><sub>k</sub> &gt; <i>t</i> is exactly the event that at most <i>k</i>−1 arrivals have occurred by <i>t</i>. Since <i>N</i>(<i>t</i>) ∼ Poisson(λ<i>t</i>), for <i>t</i> ≥ 0:</p>
+      <div class="equations math">
+        <div>P(<i>T</i><sub>k</sub> &gt; <i>t</i>) = P(<i>N</i>(<i>t</i>) ≤ <i>k</i>−1) = e<sup>−λt</sup> ∑<sub>j=0</sub><sup>k−1</sup> (λ<i>t</i>)<sup>j</sup>/<i>j</i>!.</div>
+        <div><i>F</i><sub>Tₖ</sub>(<i>t</i>) = 1 − e<sup>−λt</sup> ∑<sub>j=0</sub><sup>k−1</sup> (λ<i>t</i>)<sup>j</sup>/<i>j</i>!.</div>
+      </div>
+      <p>When we differentiate this CDF, all terms cancel except the one of degree <i>k</i>−1. For <i>t</i> &gt; 0 the density is</p>
+      <div class="equations math"><i>f</i><sub>Tₖ</sub>(<i>t</i>) = λ<sup>k</sup> <i>t</i><sup>k−1</sup> e<sup>−λt</sup> / (<i>k</i>−1)!.</div>
+      <p>Thus <i>T</i><sub>k</sub> ∼ Gamma(<i>k</i>, rate λ), also called an Erlang distribution. The CDF is zero for negative times. The survival probability tends to zero as time grows, so every fixed arrival occurs in finite time almost surely.</p>
+
+      <h3>Theory: distribution and independence of the gaps</h3>
+      <p>Arrival times are strictly ordered almost surely. Indeed, on any bounded time interval, the probability of two or more events in any cell of an equal partition into <i>m</i> cells is at most <i>m</i> × O(<i>m</i><sup>−2</sup>), which tends to zero. Simultaneous events would be in the same cell for every partition.</p>
+      <p>Choose ordered, disjoint intervals <i>I</i><sub>j</sub> = (<i>a</i><sub>j</sub>, <i>b</i><sub>j</sub>]. For the event <i>T</i><sub>j</sub> ∈ <i>I</i><sub>j</sub> for all <i>j</i> = 1, …, <i>k</i>, there must be exactly one arrival in each of the first <i>k</i>−1 intervals, none elsewhere before <i>a</i><sub>k</sub>, and at least one in <i>I</i><sub>k</sub>. Multiplying the independent Poisson probabilities gives</p>
+      <div class="equations math">e<sup>−λaₖ</sup> λ<sup>k−1</sup> ∏<sub>j&lt;k</sub>(<i>b</i><sub>j</sub> − <i>a</i><sub>j</sub>) (1 − e<sup>−λ(bₖ−aₖ)</sup>).</div>
+      <p>This equals the integral of λ<sup>k</sup>e<sup>−λtₖ</sup> over <i>I</i><sub>1</sub> × ⋯ × <i>I</i><sub>k</sub>. These rectangles determine the law on the ordered region 0 &lt; <i>t</i><sub>1</sub> &lt; ⋯ &lt; <i>t</i><sub>k</sub>, so λ<sup>k</sup>e<sup>−λtₖ</sup> is the joint density there. Substitute <i>t</i><sub>j</sub> = <i>w</i><sub>1</sub> + ⋯ + <i>w</i><sub>j</sub>. The transformation has a triangular Jacobian with ones on the diagonal, so the joint density of the gaps for <i>w</i><sub>j</sub> &gt; 0 is</p>
+      <div class="equations math">λ<sup>k</sup>e<sup>−λ(w₁+⋯+wₖ)</sup> = ∏<sub>j=1</sub><sup>k</sup> λe<sup>−λwⱼ</sup>.</div>
+      <p>The product proves that the gaps are independent and each follows Exp(λ), with CDF 1 − e<sup>−λw</sup> for <i>w</i> ≥ 0 and zero otherwise. Integrating the exponential density gives E[<i>W</i><sub>j</sub>] = 1/λ and E[<i>W</i><sub>j</sub>²] = 2/λ², hence Var(<i>W</i><sub>j</sub>) = 1/λ². Since <i>T</i><sub>k</sub> sums <i>k</i> independent gaps, its mean is <i>k</i>/λ and its variance is <i>k</i>/λ². The arrival times themselves share gaps and are dependent.</p>
+
+      <h3>Simulation and empirical distributions</h3>
+      <ol>
+        <li>Divide time into blocks of length Δ = 1/λ. Independently draw a Poisson(λΔ) = Poisson(1) count for each block by inverting its discrete CDF.</li>
+        <li>Place that many independent uniform times in the block and sort them. Record the first five events on each path, then subtract successive times to obtain the gaps.</li>
+        <li>For each selected index, collect one observation per path. Compute the empirical cumulative distribution function (ECDF), <span class="math"><i>F̂</i>(<i>t</i>) = #{observations ≤ <i>t</i>}/<i>M</i></span>, where <i>M</i> is the number of paths.</li>
+      </ol>
+      <p>To see why the construction gives a Poisson process, partition a block into subintervals of lengths ℓ<sub>j</sub>. Given the block count <i>m</i>, their counts have multinomial probabilities with cell probabilities ℓ<sub>j</sub>/Δ. For counts <i>n</i><sub>j</sub> summing to <i>m</i>, multiplying that multinomial probability by P(Poisson(λΔ) = <i>m</i>) gives <span class="math">∏<sub>j</sub>[e<sup>−λℓⱼ</sup>(λℓ<sub>j</sub>)<sup>nⱼ</sup>/<i>n</i><sub>j</sub>!]</span>. Hence disjoint subinterval counts are independent Poisson variables. Combining independent blocks gives the same property for arbitrary disjoint time intervals. Each path stops at its fifth event, so no path is dropped because an arrival occurs after a fixed cutoff.</p>
+
+      <form class="controls" id="simulation">
+        <label for="rate">Rate λ <input id="rate" type="number" value="2" min="0.1" max="25" step="any" required></label>
+        <label for="paths">Paths M <input id="paths" type="number" value="20000" min="100" max="50000" step="1" required></label>
+        <button type="submit">Run simulation</button>
+      </form>
+      <p class="small muted" id="run-summary" role="status">20,000 paths · λ = 2 · seed 20261210. Re-running with the same settings reproduces the results.</p>
+
+      <div class="charts">
+        <figure>
+          <p class="figure-title">Times of the 1st, 3rd and 5th events</p>
+          <div id="arrival-chart"><svg viewBox="0 0 460 254" role="img" aria-label="Arrival time cumulative distributions. The first, third and fifth arrival ECDFs track their Gamma CDFs." xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" font-size="12"><title>Arrival time cumulative distributions</title><desc>The first, third and fifth arrival ECDFs track their Gamma CDFs.</desc><line x1="51" y1="14" x2="51" y2="205" stroke="#e0e9e4"/><text x="51" y="222" text-anchor="middle" fill="#405760">0</text><line x1="148.5" y1="14" x2="148.5" y2="205" stroke="#e0e9e4"/><text x="148.5" y="222" text-anchor="middle" fill="#405760">2</text><line x1="246" y1="14" x2="246" y2="205" stroke="#e0e9e4"/><text x="246" y="222" text-anchor="middle" fill="#405760">4</text><line x1="343.5" y1="14" x2="343.5" y2="205" stroke="#e0e9e4"/><text x="343.5" y="222" text-anchor="middle" fill="#405760">6</text><line x1="441" y1="14" x2="441" y2="205" stroke="#e0e9e4"/><text x="441" y="222" text-anchor="middle" fill="#405760">8</text><line x1="51" y1="205" x2="441" y2="205" stroke="#e0e9e4"/><text x="44" y="209" text-anchor="end" fill="#405760">0</text><line x1="51" y1="157.25" x2="441" y2="157.25" stroke="#e0e9e4"/><text x="44" y="161.25" text-anchor="end" fill="#405760">0.25</text><line x1="51" y1="109.5" x2="441" y2="109.5" stroke="#e0e9e4"/><text x="44" y="113.5" text-anchor="end" fill="#405760">0.5</text><line x1="51" y1="61.75" x2="441" y2="61.75" stroke="#e0e9e4"/><text x="44" y="65.75" text-anchor="end" fill="#405760">0.75</text><line x1="51" y1="14" x2="441" y2="14" stroke="#e0e9e4"/><text x="44" y="18" text-anchor="end" fill="#405760">1</text><line x1="51" y1="205" x2="441" y2="205" stroke="#748a83"/><line x1="51" y1="14" x2="51" y2="205" stroke="#748a83"/><path d="M51.00 205.00L52.63 192.68L54.25 181.16L55.88 170.38L57.50 160.29L59.13 150.86L60.75 142.03L62.38 133.77L64.00 126.05L65.63 118.82L67.25 112.06L68.88 105.74L70.50 99.82L72.13 94.29L73.75 89.11L75.38 84.26L77.00 79.73L78.63 75.49L80.25 71.53L81.88 67.82L83.50 64.35L85.13 61.10L86.75 58.06L88.38 55.22L90.00 52.56L91.63 50.08L93.25 47.75L94.88 45.57L96.50 43.54L98.13 41.63L99.75 39.85L101.38 38.18L103.00 36.62L104.63 35.16L106.25 33.80L107.88 32.52L109.50 31.33L111.13 30.21L112.75 29.16L114.38 28.19L116.00 27.27L117.63 26.42L119.25 25.61L120.88 24.87L122.50 24.16L124.13 23.51L125.75 22.90L127.38 22.32L129.00 21.79L130.63 21.28L132.25 20.81L133.88 20.37L135.50 19.96L137.13 19.58L138.75 19.22L140.38 18.88L142.00 18.57L143.63 18.27L145.25 18.00L146.88 17.74L148.50 17.50L150.13 17.27L151.75 17.06L153.38 16.86L155.00 16.68L156.63 16.51L158.25 16.34L159.88 16.19L161.50 16.05L163.13 15.92L164.75 15.80L166.38 15.68L168.00 15.57L169.63 15.47L171.25 15.38L172.88 15.29L174.50 15.20L176.13 15.13L177.75 15.05L179.38 14.99L181.00 14.92L182.63 14.86L184.25 14.81L185.88 14.75L187.50 14.71L189.13 14.66L190.75 14.62L192.38 14.58L194.00 14.54L195.63 14.51L197.25 14.47L198.88 14.44L200.50 14.41L202.13 14.39L203.75 14.36L205.38 14.34L207.00 14.32L208.63 14.30L210.25 14.28L211.88 14.26L213.50 14.24L215.13 14.23L216.75 14.21L218.38 14.20L220.00 14.19L221.63 14.17L223.25 14.16L224.88 14.15L226.50 14.14L228.13 14.13L229.75 14.12L231.38 14.12L233.00 14.11L234.63 14.10L236.25 14.10L237.88 14.09L239.50 14.08L241.13 14.08L242.75 14.07L244.38 14.07L246.00 14.06L247.63 14.06L249.25 14.06L250.87 14.05L252.50 14.05L254.13 14.05L255.75 14.04L257.38 14.04L259.00 14.04L260.63 14.04L262.25 14.03L263.88 14.03L265.50 14.03L267.13 14.03L268.75 14.03L270.38 14.02L272.00 14.02L273.63 14.02L275.25 14.02L276.88 14.02L278.50 14.02L280.13 14.02L281.75 14.01L283.38 14.01L285.00 14.01L286.63 14.01L288.25 14.01L289.88 14.01L291.50 14.01L293.13 14.01L294.75 14.01L296.38 14.01L298.00 14.01L299.63 14.01L301.25 14.01L302.88 14.01L304.50 14.01L306.13 14.01L307.75 14.01L309.38 14.00L311.00 14.00L312.63 14.00L314.25 14.00L315.88 14.00L317.50 14.00L319.13 14.00L320.75 14.00L322.38 14.00L324.00 14.00L325.63 14.00L327.25 14.00L328.88 14.00L330.50 14.00L332.13 14.00L333.75 14.00L335.38 14.00L337.00 14.00L338.63 14.00L340.25 14.00L341.88 14.00L343.50 14.00L345.13 14.00L346.75 14.00L348.38 14.00L350.00 14.00L351.63 14.00L353.25 14.00L354.88 14.00L356.50 14.00L358.13 14.00L359.75 14.00L361.38 14.00L363.00 14.00L364.63 14.00L366.25 14.00L367.88 14.00L369.50 14.00L371.13 14.00L372.75 14.00L374.38 14.00L376.00 14.00L377.63 14.00L379.25 14.00L380.88 14.00L382.50 14.00L384.13 14.00L385.75 14.00L387.38 14.00L389.00 14.00L390.63 14.00L392.25 14.00L393.88 14.00L395.50 14.00L397.13 14.00L398.75 14.00L400.38 14.00L402.00 14.00L403.63 14.00L405.25 14.00L406.88 14.00L408.50 14.00L410.13 14.00L411.75 14.00L413.38 14.00L415.00 14.00L416.63 14.00L418.25 14.00L419.88 14.00L421.50 14.00L423.13 14.00L424.75 14.00L426.38 14.00L428.00 14.00L429.63 14.00L431.25 14.00L432.88 14.00L434.50 14.00L436.13 14.00L437.75 14.00L439.38 14.00L441.00 14.00" fill="none" stroke="#08796d" stroke-width="2.2" stroke-opacity="0.52" stroke-linecap="round" stroke-linejoin="round"/><path d="M51.00 205.00L52.63 204.99L54.25 204.93L55.88 204.78L57.50 204.51L59.13 204.08L60.75 203.49L62.38 202.71L64.00 201.75L65.63 200.58L67.25 199.23L68.88 197.68L70.50 195.94L72.13 194.02L73.75 191.92L75.38 189.66L77.00 187.24L78.63 184.68L80.25 181.98L81.88 179.16L83.50 176.23L85.13 173.20L86.75 170.08L88.38 166.88L90.00 163.62L91.63 160.31L93.25 156.94L94.88 153.55L96.50 150.13L98.13 146.69L99.75 143.25L101.38 139.80L103.00 136.36L104.63 132.94L106.25 129.54L107.88 126.16L109.50 122.81L111.13 119.51L112.75 116.24L114.38 113.02L116.00 109.85L117.63 106.73L119.25 103.67L120.88 100.66L122.50 97.71L124.13 94.83L125.75 92.01L127.38 89.25L129.00 86.56L130.63 83.94L132.25 81.38L133.88 78.89L135.50 76.47L137.13 74.11L138.75 71.82L140.38 69.60L142.00 67.45L143.63 65.36L145.25 63.33L146.88 61.37L148.50 59.48L150.13 57.64L151.75 55.87L153.38 54.16L155.00 52.50L156.63 50.90L158.25 49.36L159.88 47.88L161.50 46.44L163.13 45.06L164.75 43.74L166.38 42.46L168.00 41.22L169.63 40.04L171.25 38.90L172.88 37.81L174.50 36.76L176.13 35.75L177.75 34.78L179.38 33.85L181.00 32.96L182.63 32.10L184.25 31.28L185.88 30.49L187.50 29.74L189.13 29.01L190.75 28.32L192.38 27.66L194.00 27.02L195.63 26.42L197.25 25.84L198.88 25.28L200.50 24.75L202.13 24.24L203.75 23.76L205.38 23.29L207.00 22.85L208.63 22.42L210.25 22.02L211.88 21.63L213.50 21.27L215.13 20.91L216.75 20.58L218.38 20.26L220.00 19.95L221.63 19.66L223.25 19.38L224.88 19.12L226.50 18.87L228.13 18.62L229.75 18.40L231.38 18.18L233.00 17.97L234.63 17.77L236.25 17.58L237.88 17.40L239.50 17.23L241.13 17.07L242.75 16.91L244.38 16.77L246.00 16.63L247.63 16.49L249.25 16.37L250.87 16.25L252.50 16.13L254.13 16.02L255.75 15.92L257.38 15.82L259.00 15.73L260.63 15.64L262.25 15.55L263.88 15.47L265.50 15.40L267.13 15.32L268.75 15.26L270.38 15.19L272.00 15.13L273.63 15.07L275.25 15.01L276.88 14.96L278.50 14.91L280.13 14.86L281.75 14.82L283.38 14.77L285.00 14.73L286.63 14.69L288.25 14.66L289.88 14.62L291.50 14.59L293.13 14.56L294.75 14.53L296.38 14.50L298.00 14.47L299.63 14.45L301.25 14.42L302.88 14.40L304.50 14.38L306.13 14.36L307.75 14.34L309.38 14.32L311.00 14.31L312.63 14.29L314.25 14.27L315.88 14.26L317.50 14.24L319.13 14.23L320.75 14.22L322.38 14.21L324.00 14.20L325.63 14.19L327.25 14.17L328.88 14.17L330.50 14.16L332.13 14.15L333.75 14.14L335.38 14.13L337.00 14.12L338.63 14.12L340.25 14.11L341.88 14.11L343.50 14.10L345.13 14.09L346.75 14.09L348.38 14.08L350.00 14.08L351.63 14.08L353.25 14.07L354.88 14.07L356.50 14.06L358.13 14.06L359.75 14.06L361.38 14.05L363.00 14.05L364.63 14.05L366.25 14.05L367.88 14.04L369.50 14.04L371.13 14.04L372.75 14.04L374.38 14.03L376.00 14.03L377.63 14.03L379.25 14.03L380.88 14.03L382.50 14.03L384.13 14.02L385.75 14.02L387.38 14.02L389.00 14.02L390.63 14.02L392.25 14.02L393.88 14.02L395.50 14.02L397.13 14.02L398.75 14.01L400.38 14.01L402.00 14.01L403.63 14.01L405.25 14.01L406.88 14.01L408.50 14.01L410.13 14.01L411.75 14.01L413.38 14.01L415.00 14.01L416.63 14.01L418.25 14.01L419.88 14.01L421.50 14.01L423.13 14.01L424.75 14.01L426.38 14.01L428.00 14.00L429.63 14.00L431.25 14.00L432.88 14.00L434.50 14.00L436.13 14.00L437.75 14.00L439.38 14.00L441.00 14.00" fill="none" stroke="#a3481c" stroke-width="2.2" stroke-opacity="0.52" stroke-linecap="round" stroke-linejoin="round"/><path d="M51.00 205.00L52.63 205.00L54.25 205.00L55.88 205.00L57.50 205.00L59.13 205.00L60.75 204.99L62.38 204.98L64.00 204.96L65.63 204.92L67.25 204.88L68.88 204.82L70.50 204.73L72.13 204.62L73.75 204.48L75.38 204.30L77.00 204.09L78.63 203.83L80.25 203.52L81.88 203.16L83.50 202.75L85.13 202.28L86.75 201.74L88.38 201.14L90.00 200.48L91.63 199.74L93.25 198.93L94.88 198.05L96.50 197.09L98.13 196.05L99.75 194.94L101.38 193.76L103.00 192.49L104.63 191.15L106.25 189.74L107.88 188.25L109.50 186.69L111.13 185.06L112.75 183.36L114.38 181.59L116.00 179.76L117.63 177.86L119.25 175.91L120.88 173.90L122.50 171.83L124.13 169.72L125.75 167.55L127.38 165.35L129.00 163.10L130.63 160.81L132.25 158.49L133.88 156.14L135.50 153.76L137.13 151.36L138.75 148.93L140.38 146.49L142.00 144.03L143.63 141.56L145.25 139.08L146.88 136.60L148.50 134.11L150.13 131.62L151.75 129.14L153.38 126.66L155.00 124.19L156.63 121.72L158.25 119.28L159.88 116.84L161.50 114.43L163.13 112.03L164.75 109.65L166.38 107.30L168.00 104.97L169.63 102.66L171.25 100.38L172.88 98.13L174.50 95.92L176.13 93.73L177.75 91.57L179.38 89.45L181.00 87.36L182.63 85.30L184.25 83.28L185.88 81.30L187.50 79.35L189.13 77.44L190.75 75.57L192.38 73.73L194.00 71.93L195.63 70.17L197.25 68.45L198.88 66.76L200.50 65.11L202.13 63.50L203.75 61.93L205.38 60.40L207.00 58.90L208.63 57.44L210.25 56.01L211.88 54.63L213.50 53.27L215.13 51.96L216.75 50.68L218.38 49.43L220.00 48.22L221.63 47.04L223.25 45.90L224.88 44.78L226.50 43.70L228.13 42.65L229.75 41.64L231.38 40.65L233.00 39.69L234.63 38.76L236.25 37.86L237.88 36.99L239.50 36.15L241.13 35.33L242.75 34.54L244.38 33.77L246.00 33.03L247.63 32.31L249.25 31.62L250.87 30.95L252.50 30.30L254.13 29.68L255.75 29.07L257.38 28.49L259.00 27.92L260.63 27.38L262.25 26.86L263.88 26.35L265.50 25.86L267.13 25.39L268.75 24.94L270.38 24.50L272.00 24.08L273.63 23.67L275.25 23.28L276.88 22.90L278.50 22.54L280.13 22.19L281.75 21.85L283.38 21.53L285.00 21.22L286.63 20.92L288.25 20.63L289.88 20.35L291.50 20.09L293.13 19.83L294.75 19.59L296.38 19.35L298.00 19.12L299.63 18.91L301.25 18.70L302.88 18.50L304.50 18.30L306.13 18.12L307.75 17.94L309.38 17.77L311.00 17.61L312.63 17.45L314.25 17.30L315.88 17.16L317.50 17.02L319.13 16.88L320.75 16.76L322.38 16.64L324.00 16.52L325.63 16.41L327.25 16.30L328.88 16.20L330.50 16.10L332.13 16.01L333.75 15.92L335.38 15.83L337.00 15.75L338.63 15.67L340.25 15.59L341.88 15.52L343.50 15.45L345.13 15.39L346.75 15.32L348.38 15.26L350.00 15.20L351.63 15.15L353.25 15.10L354.88 15.05L356.50 15.00L358.13 14.95L359.75 14.91L361.38 14.86L363.00 14.82L364.63 14.79L366.25 14.75L367.88 14.71L369.50 14.68L371.13 14.65L372.75 14.62L374.38 14.59L376.00 14.56L377.63 14.53L379.25 14.51L380.88 14.49L382.50 14.46L384.13 14.44L385.75 14.42L387.38 14.40L389.00 14.38L390.63 14.36L392.25 14.34L393.88 14.33L395.50 14.31L397.13 14.30L398.75 14.28L400.38 14.27L402.00 14.26L403.63 14.24L405.25 14.23L406.88 14.22L408.50 14.21L410.13 14.20L411.75 14.19L413.38 14.18L415.00 14.17L416.63 14.16L418.25 14.16L419.88 14.15L421.50 14.14L423.13 14.13L424.75 14.13L426.38 14.12L428.00 14.11L429.63 14.11L431.25 14.10L432.88 14.10L434.50 14.09L436.13 14.09L437.75 14.08L439.38 14.08L441.00 14.08" fill="none" stroke="#6046a0" stroke-width="2.2" stroke-opacity="0.52" stroke-linecap="round" stroke-linejoin="round"/><path d="M51.00 205.00H52.63V192.71H54.25V181.39H55.88V170.74H57.50V160.56H59.13V151.26H60.75V142.39H62.38V133.66H64.00V126.25H65.63V118.94H67.25V112.25H68.88V106.00H70.50V100.11H72.13V94.65H73.75V88.91H75.38V84.19H77.00V80.07H78.63V75.93H80.25V71.92H81.88V68.12H83.50V64.39H85.13V61.25H86.75V58.50H88.38V55.85H90.00V53.27H91.63V50.81H93.25V48.54H94.88V46.29H96.50V44.24H98.13V42.22H99.75V40.39H101.38V38.43H103.00V36.85H104.63V35.47H106.25V33.90H107.88V32.73H109.50V31.39H111.13V30.14H112.75V29.05H114.38V27.92H116.00V26.94H117.63V26.08H119.25V25.28H120.88V24.65H122.50V24.02H124.13V23.27H125.75V22.71H127.38V22.02H129.00V21.48H130.63V21.02H132.25V20.68H133.88V20.20H135.50V19.70H137.13V19.34H138.75V19.05H140.38V18.66H142.00V18.35H143.63V18.11H145.25V17.86H146.88V17.56H148.50V17.36H150.13V17.15H151.75V16.90H153.38V16.72H155.00V16.55H156.63V16.43H158.25V16.34H159.88V16.19H161.50V16.01H163.13V15.87H164.75V15.74H166.38V15.62H168.00V15.54H169.63V15.43H171.25V15.32H172.88V15.26H174.50V15.17H176.13V15.12H177.75V15.06H179.38V15.03H181.00V15.00H182.63V14.90H184.25V14.84H185.88V14.74H187.50V14.70H189.13V14.64H190.75V14.62H192.38V14.57H194.00V14.55H195.63V14.52H197.25V14.48H198.88V14.46H200.50V14.42H202.13V14.41H203.75V14.39H205.38V14.38H207.00V14.37H208.63V14.34H210.25V14.32H211.88V14.32H213.50V14.29H215.13V14.26H216.75V14.26H218.38V14.25H220.00V14.23H221.63V14.21H223.25V14.19H224.88V14.19H226.50V14.19H228.13V14.19H229.75V14.18H231.38V14.16H233.00V14.14H234.63V14.14H236.25V14.13H237.88V14.12H239.50V14.11H241.13V14.11H242.75V14.11H244.38V14.11H246.00V14.11H247.63V14.10H249.25V14.10H250.87V14.10H252.50V14.10H254.13V14.10H255.75V14.10H257.38V14.10H259.00V14.09H260.63V14.08H262.25V14.08H263.88V14.07H265.50V14.07H267.13V14.07H268.75V14.07H270.38V14.06H272.00V14.06H273.63V14.06H275.25V14.05H276.88V14.04H278.50V14.03H280.13V14.03H281.75V14.03H283.38V14.03H285.00V14.03H286.63V14.02H288.25V14.02H289.88V14.02H291.50V14.02H293.13V14.02H294.75V14.02H296.38V14.02H298.00V14.02H299.63V14.02H301.25V14.02H302.88V14.01H304.50V14.01H306.13V14.01H307.75V14.01H309.38V14.01H311.00V14.01H312.63V14.01H314.25V14.01H315.88V14.01H317.50V14.01H319.13V14.01H320.75V14.01H322.38V14.01H324.00V14.01H325.63V14.00H327.25V14.00H328.88V14.00H330.50V14.00H332.13V14.00H333.75V14.00H335.38V14.00H337.00V14.00H338.63V14.00H340.25V14.00H341.88V14.00H343.50V14.00H345.13V14.00H346.75V14.00H348.38V14.00H350.00V14.00H351.63V14.00H353.25V14.00H354.88V14.00H356.50V14.00H358.13V14.00H359.75V14.00H361.38V14.00H363.00V14.00H364.63V14.00H366.25V14.00H367.88V14.00H369.50V14.00H371.13V14.00H372.75V14.00H374.38V14.00H376.00V14.00H377.63V14.00H379.25V14.00H380.88V14.00H382.50V14.00H384.13V14.00H385.75V14.00H387.38V14.00H389.00V14.00H390.63V14.00H392.25V14.00H393.88V14.00H395.50V14.00H397.13V14.00H398.75V14.00H400.38V14.00H402.00V14.00H403.63V14.00H405.25V14.00H406.88V14.00H408.50V14.00H410.13V14.00H411.75V14.00H413.38V14.00H415.00V14.00H416.63V14.00H418.25V14.00H419.88V14.00H421.50V14.00H423.13V14.00H424.75V14.00H426.38V14.00H428.00V14.00H429.63V14.00H431.25V14.00H432.88V14.00H434.50V14.00H436.13V14.00H437.75V14.00H439.38V14.00H441.00V14.00" fill="none" stroke="#08796d" stroke-width="1.65" stroke-opacity="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" stroke-dashoffset="0"/><path d="M51.00 205.00H52.63V204.98H54.25V204.94H55.88V204.79H57.50V204.54H59.13V204.17H60.75V203.61H62.38V202.83H64.00V201.74H65.63V200.65H67.25V199.34H68.88V197.71H70.50V195.98H72.13V194.32H73.75V192.06H75.38V189.83H77.00V187.48H78.63V184.97H80.25V182.26H81.88V179.54H83.50V176.62H85.13V173.55H86.75V170.89H88.38V167.54H90.00V164.21H91.63V160.55H93.25V157.26H94.88V153.54H96.50V150.09H98.13V146.61H99.75V143.14H101.38V139.65H103.00V136.22H104.63V132.84H106.25V129.54H107.88V126.17H109.50V123.08H111.13V119.58H112.75V116.42H114.38V113.56H116.00V110.40H117.63V107.16H119.25V103.99H120.88V101.14H122.50V98.19H124.13V95.25H125.75V91.99H127.38V89.48H129.00V86.69H130.63V84.21H132.25V81.64H133.88V78.90H135.50V76.55H137.13V74.13H138.75V72.07H140.38V69.92H142.00V67.65H143.63V65.42H145.25V63.34H146.88V61.54H148.50V59.60H150.13V57.70H151.75V56.03H153.38V54.60H155.00V52.88H156.63V51.44H158.25V50.02H159.88V48.34H161.50V46.79H163.13V45.46H164.75V44.04H166.38V42.71H168.00V41.31H169.63V40.02H171.25V38.85H172.88V37.58H174.50V36.61H176.13V35.48H177.75V34.57H179.38V33.56H181.00V32.53H182.63V31.65H184.25V30.88H185.88V30.20H187.50V29.47H189.13V28.71H190.75V28.01H192.38V27.46H194.00V26.89H195.63V26.39H197.25V25.87H198.88V25.35H200.50V24.86H202.13V24.43H203.75V23.94H205.38V23.40H207.00V22.89H208.63V22.57H210.25V22.23H211.88V21.75H213.50V21.51H215.13V21.11H216.75V20.78H218.38V20.44H220.00V20.13H221.63V19.84H223.25V19.61H224.88V19.33H226.50V19.14H228.13V18.95H229.75V18.73H231.38V18.46H233.00V18.22H234.63V18.08H236.25V17.88H237.88V17.66H239.50V17.48H241.13V17.30H242.75V17.11H244.38V16.92H246.00V16.81H247.63V16.70H249.25V16.59H250.87V16.49H252.50V16.42H254.13V16.32H255.75V16.19H257.38V16.02H259.00V15.91H260.63V15.85H262.25V15.79H263.88V15.70H265.50V15.61H267.13V15.53H268.75V15.45H270.38V15.41H272.00V15.36H273.63V15.22H275.25V15.20H276.88V15.16H278.50V15.12H280.13V15.04H281.75V15.02H283.38V14.96H285.00V14.87H286.63V14.80H288.25V14.79H289.88V14.74H291.50V14.70H293.13V14.65H294.75V14.60H296.38V14.59H298.00V14.53H299.63V14.52H301.25V14.48H302.88V14.45H304.50V14.41H306.13V14.37H307.75V14.36H309.38V14.36H311.00V14.36H312.63V14.33H314.25V14.32H315.88V14.31H317.50V14.28H319.13V14.25H320.75V14.25H322.38V14.24H324.00V14.24H325.63V14.22H327.25V14.21H328.88V14.20H330.50V14.20H332.13V14.19H333.75V14.19H335.38V14.19H337.00V14.19H338.63V14.17H340.25V14.15H341.88V14.15H343.50V14.15H345.13V14.14H346.75V14.14H348.38V14.12H350.00V14.12H351.63V14.11H353.25V14.11H354.88V14.11H356.50V14.11H358.13V14.11H359.75V14.09H361.38V14.09H363.00V14.08H364.63V14.07H366.25V14.07H367.88V14.07H369.50V14.07H371.13V14.07H372.75V14.07H374.38V14.06H376.00V14.06H377.63V14.06H379.25V14.06H380.88V14.06H382.50V14.04H384.13V14.04H385.75V14.03H387.38V14.03H389.00V14.03H390.63V14.02H392.25V14.01H393.88V14.00H395.50V14.00H397.13V14.00H398.75V14.00H400.38V14.00H402.00V14.00H403.63V14.00H405.25V14.00H406.88V14.00H408.50V14.00H410.13V14.00H411.75V14.00H413.38V14.00H415.00V14.00H416.63V14.00H418.25V14.00H419.88V14.00H421.50V14.00H423.13V14.00H424.75V14.00H426.38V14.00H428.00V14.00H429.63V14.00H431.25V14.00H432.88V14.00H434.50V14.00H436.13V14.00H437.75V14.00H439.38V14.00H441.00V14.00" fill="none" stroke="#a3481c" stroke-width="1.65" stroke-opacity="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" stroke-dashoffset="4"/><path d="M51.00 205.00H52.63V205.00H54.25V205.00H55.88V205.00H57.50V205.00H59.13V205.00H60.75V205.00H62.38V204.99H64.00V204.97H65.63V204.92H67.25V204.89H68.88V204.83H70.50V204.78H72.13V204.69H73.75V204.55H75.38V204.45H77.00V204.18H78.63V203.84H80.25V203.47H81.88V203.14H83.50V202.77H85.13V202.33H86.75V201.70H88.38V201.03H90.00V200.32H91.63V199.64H93.25V198.78H94.88V197.89H96.50V197.00H98.13V196.04H99.75V194.72H101.38V193.58H103.00V192.36H104.63V191.10H106.25V189.51H107.88V188.29H109.50V186.55H111.13V185.04H112.75V183.39H114.38V181.61H116.00V179.56H117.63V177.73H119.25V175.81H120.88V173.61H122.50V171.67H124.13V169.44H125.75V167.21H127.38V164.96H129.00V162.83H130.63V160.42H132.25V158.01H133.88V155.78H135.50V153.51H137.13V151.06H138.75V148.63H140.38V146.16H142.00V143.70H143.63V141.56H145.25V139.25H146.88V136.76H148.50V134.24H150.13V131.88H151.75V129.34H153.38V126.57H155.00V124.03H156.63V121.67H158.25V119.17H159.88V116.62H161.50V114.35H163.13V112.13H164.75V109.61H166.38V107.27H168.00V104.97H169.63V102.41H171.25V100.06H172.88V98.04H174.50V95.66H176.13V93.83H177.75V91.57H179.38V89.20H181.00V87.17H182.63V85.59H184.25V83.39H185.88V81.49H187.50V79.46H189.13V77.59H190.75V75.67H192.38V73.87H194.00V71.98H195.63V70.05H197.25V68.17H198.88V66.65H200.50V64.86H202.13V63.35H203.75V61.76H205.38V60.16H207.00V58.57H208.63V56.93H210.25V55.61H211.88V54.66H213.50V53.24H215.13V52.06H216.75V50.72H218.38V49.56H220.00V48.55H221.63V47.40H223.25V46.12H224.88V45.12H226.50V44.01H228.13V43.06H229.75V42.07H231.38V41.15H233.00V40.21H234.63V39.29H236.25V38.51H237.88V37.55H239.50V36.79H241.13V36.00H242.75V35.14H244.38V34.39H246.00V33.52H247.63V32.84H249.25V32.18H250.87V31.51H252.50V30.79H254.13V30.12H255.75V29.54H257.38V29.07H259.00V28.54H260.63V28.11H262.25V27.63H263.88V27.10H265.50V26.58H267.13V26.09H268.75V25.65H270.38V25.26H272.00V24.93H273.63V24.43H275.25V23.99H276.88V23.59H278.50V23.20H280.13V22.86H281.75V22.45H283.38V22.05H285.00V21.70H286.63V21.45H288.25V21.16H289.88V20.83H291.50V20.59H293.13V20.22H294.75V20.01H296.38V19.74H298.00V19.47H299.63V19.24H301.25V18.99H302.88V18.80H304.50V18.56H306.13V18.41H307.75V18.29H309.38V18.11H311.00V17.92H312.63V17.76H314.25V17.65H315.88V17.50H317.50V17.37H319.13V17.18H320.75V17.03H322.38V16.88H324.00V16.78H325.63V16.64H327.25V16.51H328.88V16.36H330.50V16.24H332.13V16.05H333.75V15.91H335.38V15.82H337.00V15.70H338.63V15.62H340.25V15.55H341.88V15.46H343.50V15.40H345.13V15.38H346.75V15.32H348.38V15.24H350.00V15.20H351.63V15.14H353.25V15.13H354.88V15.08H356.50V15.03H358.13V14.96H359.75V14.94H361.38V14.90H363.00V14.88H364.63V14.81H366.25V14.79H367.88V14.78H369.50V14.77H371.13V14.74H372.75V14.70H374.38V14.67H376.00V14.65H377.63V14.60H379.25V14.58H380.88V14.56H382.50V14.55H384.13V14.54H385.75V14.53H387.38V14.50H389.00V14.47H390.63V14.45H392.25V14.43H393.88V14.39H395.50V14.37H397.13V14.36H398.75V14.36H400.38V14.33H402.00V14.32H403.63V14.31H405.25V14.30H406.88V14.27H408.50V14.25H410.13V14.24H411.75V14.23H413.38V14.23H415.00V14.22H416.63V14.20H418.25V14.18H419.88V14.18H421.50V14.15H423.13V14.14H424.75V14.13H426.38V14.12H428.00V14.11H429.63V14.10H431.25V14.10H432.88V14.09H434.50V14.09H436.13V14.09H437.75V14.08H439.38V14.08H441.00V14.06" fill="none" stroke="#6046a0" stroke-width="1.65" stroke-opacity="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" stroke-dashoffset="8"/><text x="246" y="246" text-anchor="middle" fill="#405760">Time t</text><g transform="translate(13 109.5) rotate(-90)"><text x="0" y="0" text-anchor="middle" fill="#405760">CDF</text></g></svg></div>
+          <div class="legend" aria-hidden="true">
+            <span style="color:#08796d"><b class="swatch"></b>T₁</span>
+            <span style="color:#a3481c"><b class="swatch"></b>T₃</span>
+            <span style="color:#6046a0"><b class="swatch"></b>T₅</span>
+          </div>
+          <figcaption>Solid: Gamma CDFs. Dashed: ECDFs. Later arrival times have larger means and variances.</figcaption>
+        </figure>
+        <figure>
+          <p class="figure-title">Gaps ending at the 3rd and 5th events</p>
+          <div id="gap-chart"><svg viewBox="0 0 460 254" role="img" aria-label="Interarrival time cumulative distributions. The third and fifth gap ECDFs are compared with the same exponential CDF." xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" font-size="12"><title>Interarrival time cumulative distributions</title><desc>The third and fifth gap ECDFs are compared with the same exponential CDF.</desc><line x1="51" y1="14" x2="51" y2="205" stroke="#e0e9e4"/><text x="51" y="222" text-anchor="middle" fill="#405760">0</text><line x1="148.5" y1="14" x2="148.5" y2="205" stroke="#e0e9e4"/><text x="148.5" y="222" text-anchor="middle" fill="#405760">0.75</text><line x1="246" y1="14" x2="246" y2="205" stroke="#e0e9e4"/><text x="246" y="222" text-anchor="middle" fill="#405760">1.5</text><line x1="343.5" y1="14" x2="343.5" y2="205" stroke="#e0e9e4"/><text x="343.5" y="222" text-anchor="middle" fill="#405760">2.25</text><line x1="441" y1="14" x2="441" y2="205" stroke="#e0e9e4"/><text x="441" y="222" text-anchor="middle" fill="#405760">3</text><line x1="51" y1="205" x2="441" y2="205" stroke="#e0e9e4"/><text x="44" y="209" text-anchor="end" fill="#405760">0</text><line x1="51" y1="157.25" x2="441" y2="157.25" stroke="#e0e9e4"/><text x="44" y="161.25" text-anchor="end" fill="#405760">0.25</text><line x1="51" y1="109.5" x2="441" y2="109.5" stroke="#e0e9e4"/><text x="44" y="113.5" text-anchor="end" fill="#405760">0.5</text><line x1="51" y1="61.75" x2="441" y2="61.75" stroke="#e0e9e4"/><text x="44" y="65.75" text-anchor="end" fill="#405760">0.75</text><line x1="51" y1="14" x2="441" y2="14" stroke="#e0e9e4"/><text x="44" y="18" text-anchor="end" fill="#405760">1</text><line x1="51" y1="205" x2="441" y2="205" stroke="#748a83"/><line x1="51" y1="14" x2="51" y2="205" stroke="#748a83"/><path d="M51.00 205.00L52.63 200.28L54.25 195.68L55.88 191.20L57.50 186.82L59.13 182.56L60.75 178.40L62.38 174.34L64.00 170.38L65.63 166.52L67.25 162.75L68.88 159.08L70.50 155.50L72.13 152.00L73.75 148.60L75.38 145.27L77.00 142.03L78.63 138.87L80.25 135.79L81.88 132.78L83.50 129.85L85.13 126.99L86.75 124.20L88.38 121.48L90.00 118.82L91.63 116.23L93.25 113.71L94.88 111.25L96.50 108.85L98.13 106.51L99.75 104.22L101.38 101.99L103.00 99.82L104.63 97.70L106.25 95.64L107.88 93.62L109.50 91.65L111.13 89.74L112.75 87.87L114.38 86.04L116.00 84.26L117.62 82.53L119.25 80.84L120.88 79.19L122.50 77.58L124.13 76.01L125.75 74.48L127.38 72.98L129.00 71.53L130.63 70.11L132.25 68.72L133.88 67.37L135.50 66.05L137.13 64.77L138.75 63.51L140.38 62.29L142.00 61.10L143.63 59.94L145.25 58.80L146.88 57.70L148.50 56.62L150.13 55.57L151.75 54.54L153.38 53.54L155.00 52.56L156.63 51.61L158.25 50.68L159.88 49.78L161.50 48.89L163.13 48.03L164.75 47.19L166.38 46.37L168.00 45.57L169.63 44.79L171.25 44.03L172.88 43.29L174.50 42.57L176.13 41.86L177.75 41.17L179.38 40.50L181.00 39.85L182.63 39.21L184.25 38.59L185.88 37.98L187.50 37.39L189.13 36.81L190.75 36.25L192.38 35.70L194.00 35.16L195.63 34.64L197.25 34.13L198.88 33.63L200.50 33.15L202.13 32.68L203.75 32.22L205.38 31.77L207.00 31.33L208.62 30.90L210.25 30.48L211.88 30.08L213.50 29.68L215.13 29.29L216.75 28.91L218.38 28.55L220.00 28.19L221.63 27.84L223.25 27.49L224.88 27.16L226.50 26.84L228.13 26.52L229.75 26.21L231.38 25.91L233.00 25.61L234.63 25.33L236.25 25.05L237.88 24.78L239.50 24.51L241.13 24.25L242.75 24.00L244.38 23.75L246.00 23.51L247.63 23.27L249.25 23.05L250.88 22.82L252.50 22.60L254.13 22.39L255.75 22.18L257.38 21.98L259.00 21.79L260.63 21.59L262.25 21.41L263.88 21.22L265.50 21.04L267.13 20.87L268.75 20.70L270.38 20.54L272.00 20.37L273.63 20.22L275.25 20.06L276.88 19.91L278.50 19.77L280.13 19.63L281.75 19.49L283.38 19.35L285.00 19.22L286.63 19.09L288.25 18.96L289.88 18.84L291.50 18.72L293.13 18.61L294.75 18.49L296.38 18.38L298.00 18.27L299.63 18.17L301.25 18.06L302.88 17.96L304.50 17.87L306.13 17.77L307.75 17.68L309.38 17.59L311.00 17.50L312.63 17.41L314.25 17.33L315.88 17.25L317.50 17.17L319.13 17.09L320.75 17.01L322.38 16.94L324.00 16.86L325.63 16.79L327.25 16.72L328.88 16.66L330.50 16.59L332.13 16.53L333.75 16.47L335.38 16.40L337.00 16.34L338.63 16.29L340.25 16.23L341.87 16.18L343.50 16.12L345.13 16.07L346.75 16.02L348.38 15.97L350.00 15.92L351.63 15.87L353.25 15.83L354.88 15.78L356.50 15.74L358.13 15.69L359.75 15.65L361.38 15.61L363.00 15.57L364.63 15.53L366.25 15.50L367.88 15.46L369.50 15.42L371.13 15.39L372.75 15.35L374.38 15.32L376.00 15.29L377.63 15.26L379.25 15.22L380.88 15.19L382.50 15.16L384.13 15.14L385.75 15.11L387.38 15.08L389.00 15.05L390.62 15.03L392.25 15.00L393.88 14.98L395.50 14.95L397.13 14.93L398.75 14.91L400.38 14.88L402.00 14.86L403.63 14.84L405.25 14.82L406.88 14.80L408.50 14.78L410.13 14.76L411.75 14.74L413.38 14.72L415.00 14.71L416.63 14.69L418.25 14.67L419.88 14.66L421.50 14.64L423.13 14.62L424.75 14.61L426.38 14.59L428.00 14.58L429.63 14.56L431.25 14.55L432.88 14.54L434.50 14.52L436.13 14.51L437.75 14.50L439.37 14.49L441.00 14.47" fill="none" stroke="#243d48" stroke-width="2.2" stroke-opacity="0.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M51.00 205.00H52.63V200.18H54.25V195.34H55.88V190.67H57.50V186.15H59.13V181.86H60.75V177.97H62.38V173.82H64.00V170.07H65.63V166.00H67.25V162.37H68.88V158.64H70.50V154.91H72.13V151.36H73.75V148.02H75.38V144.50H77.00V141.48H78.63V138.34H80.25V135.26H81.88V132.42H83.50V129.36H85.13V126.47H86.75V123.69H88.38V121.26H90.00V118.52H91.63V116.11H93.25V113.62H94.88V111.28H96.50V108.51H98.13V106.10H99.75V103.93H101.38V101.79H103.00V99.60H104.63V97.54H106.25V95.40H107.88V93.41H109.50V91.39H111.13V89.77H112.75V87.79H114.38V85.89H116.00V84.15H117.62V82.76H119.25V80.95H120.88V79.32H122.50V77.70H124.13V76.14H125.75V74.57H127.38V72.89H129.00V71.50H130.63V69.89H132.25V68.68H133.88V67.27H135.50V65.73H137.13V64.35H138.75V63.08H140.38V61.85H142.00V60.86H143.63V59.60H145.25V58.57H146.88V57.37H148.50V56.53H150.13V55.55H151.75V54.43H153.38V53.25H155.00V52.42H156.63V51.62H158.25V50.79H159.88V49.94H161.50V49.12H163.13V48.24H164.75V47.43H166.38V46.66H168.00V45.80H169.63V44.91H171.25V44.20H172.88V43.61H174.50V42.90H176.13V42.10H177.75V41.34H179.38V40.64H181.00V39.99H182.63V39.38H184.25V38.81H185.88V38.25H187.50V37.61H189.13V37.07H190.75V36.57H192.38V35.95H194.00V35.49H195.63V34.98H197.25V34.60H198.88V34.09H200.50V33.65H202.13V33.09H203.75V32.66H205.38V32.22H207.00V31.82H208.62V31.27H210.25V30.87H211.88V30.45H213.50V30.01H215.13V29.51H216.75V29.10H218.38V28.71H220.00V28.41H221.63V28.14H223.25V27.78H224.88V27.30H226.50V26.97H228.13V26.63H229.75V26.36H231.38V25.96H233.00V25.67H234.63V25.26H236.25V24.93H237.88V24.64H239.50V24.42H241.13V24.18H242.75V23.97H244.38V23.61H246.00V23.35H247.63V23.12H249.25V22.92H250.88V22.71H252.50V22.52H254.13V22.35H255.75V22.16H257.38V21.99H259.00V21.82H260.63V21.60H262.25V21.42H263.88V21.12H265.50V20.92H267.13V20.72H268.75V20.61H270.38V20.48H272.00V20.30H273.63V20.16H275.25V20.06H276.88V19.96H278.50V19.86H280.13V19.66H281.75V19.53H283.38V19.38H285.00V19.26H286.63V19.12H288.25V18.99H289.88V18.92H291.50V18.81H293.13V18.72H294.75V18.64H296.38V18.56H298.00V18.43H299.63V18.33H301.25V18.28H302.88V18.19H304.50V18.14H306.13V18.05H307.75V17.92H309.38V17.80H311.00V17.72H312.63V17.61H314.25V17.56H315.88V17.50H317.50V17.45H319.13V17.33H320.75V17.27H322.38V17.14H324.00V17.11H325.63V17.05H327.25V16.98H328.88V16.91H330.50V16.87H332.13V16.82H333.75V16.72H335.38V16.65H337.00V16.56H338.63V16.50H340.25V16.44H341.87V16.42H343.50V16.36H345.13V16.29H346.75V16.21H348.38V16.14H350.00V16.04H351.63V16.01H353.25V15.95H354.88V15.87H356.50V15.80H358.13V15.75H359.75V15.70H361.38V15.67H363.00V15.60H364.63V15.53H366.25V15.49H367.88V15.49H369.50V15.47H371.13V15.44H372.75V15.40H374.38V15.34H376.00V15.32H377.63V15.31H379.25V15.29H380.88V15.25H382.50V15.22H384.13V15.18H385.75V15.17H387.38V15.16H389.00V15.12H390.62V15.09H392.25V15.05H393.88V15.04H395.50V15.02H397.13V15.01H398.75V14.99H400.38V14.97H402.00V14.96H403.63V14.94H405.25V14.92H406.88V14.88H408.50V14.86H410.13V14.85H411.75V14.84H413.38V14.82H415.00V14.80H416.63V14.77H418.25V14.74H419.88V14.74H421.50V14.74H423.13V14.68H424.75V14.68H426.38V14.66H428.00V14.65H429.63V14.65H431.25V14.64H432.88V14.64H434.50V14.61H436.13V14.61H437.75V14.58H439.37V14.56H441.00V14.53" fill="none" stroke="#a3481c" stroke-width="1.65" stroke-opacity="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" stroke-dashoffset="0"/><path d="M51.00 205.00H52.63V200.20H54.25V196.04H55.88V191.31H57.50V187.03H59.13V182.60H60.75V178.11H62.38V174.40H64.00V170.45H65.63V166.70H67.25V162.81H68.88V159.56H70.50V155.94H72.13V152.44H73.75V149.18H75.38V145.84H77.00V142.84H78.63V139.66H80.25V136.64H81.88V133.71H83.50V130.73H85.13V127.89H86.75V124.73H88.38V121.78H90.00V118.93H91.63V116.46H93.25V113.80H94.88V111.08H96.50V108.73H98.13V106.42H99.75V104.15H101.38V101.73H103.00V99.77H104.63V97.75H106.25V95.83H107.88V93.75H109.50V91.91H111.13V90.28H112.75V88.60H114.38V86.76H116.00V85.17H117.62V83.21H119.25V81.31H120.88V79.48H122.50V77.91H124.13V76.42H125.75V74.90H127.38V73.30H129.00V71.79H130.63V70.27H132.25V69.05H133.88V67.63H135.50V66.31H137.13V65.03H138.75V63.84H140.38V62.56H142.00V61.19H143.63V60.22H145.25V58.89H146.88V57.88H148.50V57.04H150.13V56.00H151.75V54.79H153.38V53.81H155.00V52.74H156.63V51.85H158.25V50.90H159.88V50.00H161.50V49.27H163.13V48.27H164.75V47.48H166.38V46.63H168.00V45.82H169.63V44.91H171.25V44.14H172.88V43.50H174.50V42.65H176.13V41.93H177.75V41.27H179.38V40.65H181.00V39.85H182.63V39.21H184.25V38.68H185.88V38.05H187.50V37.40H189.13V36.78H190.75V36.16H192.38V35.66H194.00V35.13H195.63V34.46H197.25V34.00H198.88V33.56H200.50V33.05H202.13V32.45H203.75V31.96H205.38V31.42H207.00V31.05H208.62V30.53H210.25V30.21H211.88V29.89H213.50V29.61H215.13V29.12H216.75V28.76H218.38V28.32H220.00V28.03H221.63V27.69H223.25V27.25H224.88V27.00H226.50V26.63H228.13V26.28H229.75V25.99H231.38V25.59H233.00V25.35H234.63V25.06H236.25V24.68H237.88V24.41H239.50V24.15H241.13V23.93H242.75V23.78H244.38V23.64H246.00V23.35H247.63V23.08H249.25V22.87H250.88V22.61H252.50V22.42H254.13V22.23H255.75V22.02H257.38V21.87H259.00V21.64H260.63V21.47H262.25V21.30H263.88V21.08H265.50V20.88H267.13V20.66H268.75V20.50H270.38V20.28H272.00V20.17H273.63V20.01H275.25V19.83H276.88V19.62H278.50V19.41H280.13V19.28H281.75V19.16H283.38V19.07H285.00V18.94H286.63V18.78H288.25V18.64H289.88V18.55H291.50V18.35H293.13V18.25H294.75V18.18H296.38V18.09H298.00V17.99H299.63V17.88H301.25V17.82H302.88V17.71H304.50V17.61H306.13V17.52H307.75V17.45H309.38V17.37H311.00V17.30H312.63V17.25H314.25V17.10H315.88V17.07H317.50V16.99H319.13V16.88H320.75V16.79H322.38V16.71H324.00V16.65H325.63V16.63H327.25V16.57H328.88V16.55H330.50V16.48H332.13V16.39H333.75V16.30H335.38V16.24H337.00V16.19H338.63V16.15H340.25V16.09H341.87V16.05H343.50V16.00H345.13V15.91H346.75V15.86H348.38V15.80H350.00V15.77H351.63V15.74H353.25V15.71H354.88V15.67H356.50V15.63H358.13V15.63H359.75V15.59H361.38V15.54H363.00V15.50H364.63V15.48H366.25V15.44H367.88V15.40H369.50V15.39H371.13V15.37H372.75V15.35H374.38V15.33H376.00V15.32H377.63V15.31H379.25V15.27H380.88V15.23H382.50V15.22H384.13V15.19H385.75V15.17H387.38V15.17H389.00V15.11H390.62V15.06H392.25V15.06H393.88V15.02H395.50V14.97H397.13V14.96H398.75V14.94H400.38V14.94H402.00V14.92H403.63V14.90H405.25V14.85H406.88V14.82H408.50V14.81H410.13V14.81H411.75V14.79H413.38V14.76H415.00V14.75H416.63V14.73H418.25V14.70H419.88V14.67H421.50V14.63H423.13V14.61H424.75V14.60H426.38V14.59H428.00V14.56H429.63V14.55H431.25V14.53H432.88V14.53H434.50V14.51H436.13V14.48H437.75V14.45H439.37V14.44H441.00V14.43" fill="none" stroke="#6046a0" stroke-width="1.65" stroke-opacity="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 4" stroke-dashoffset="4"/><text x="246" y="246" text-anchor="middle" fill="#405760">Time t</text><g transform="translate(13 109.5) rotate(-90)"><text x="0" y="0" text-anchor="middle" fill="#405760">CDF</text></g></svg></div>
+          <div class="legend" aria-hidden="true">
+            <span style="color:#243d48"><b class="swatch"></b>Exp(λ)</span>
+            <span style="color:#a3481c"><b class="swatch dashed"></b>W₃</span>
+            <span style="color:#6046a0"><b class="swatch dashed"></b>W₅</span>
+          </div>
+          <figcaption>Both gap ECDFs are compared with the same exponential CDF. <i>W</i><sub>1</sub> is identical to <i>T</i><sub>1</sub>.</figcaption>
+        </figure>
+      </div>
+      <div class="table-scroll" role="region" aria-label="Empirical and theoretical distributions" tabindex="0">
+        <table class="monte-carlo">
+          <caption>Comparison by event index</caption>
+          <thead><tr>
+            <th scope="col">Quantity</th><th scope="col" class="dist">Theoretical law</th>
+            <th scope="col">Sample mean</th><th scope="col">Theory mean</th>
+            <th scope="col">Sample variance</th><th scope="col">Theory variance</th><th scope="col">Max. CDF gap</th>
+          </tr></thead>
+          <tbody id="poisson-results"><tr><th scope="row"><i>T</i><sub>1</sub></th><td class="dist">Gamma(1, λ)</td><td>0.5013</td><td>0.5000</td><td>0.2509</td><td>0.2500</td><td>0.0046</td></tr>
+<tr><th scope="row"><i>T</i><sub>3</sub></th><td class="dist">Gamma(3, λ)</td><td>1.5042</td><td>1.5000</td><td>0.7606</td><td>0.7500</td><td>0.0043</td></tr>
+<tr><th scope="row"><i>T</i><sub>5</sub></th><td class="dist">Gamma(5, λ)</td><td>2.5047</td><td>2.5000</td><td>1.2773</td><td>1.2500</td><td>0.0046</td></tr>
+<tr><th scope="row"><i>W</i><sub>1</sub></th><td class="dist">Exp(λ)</td><td>0.5013</td><td>0.5000</td><td>0.2509</td><td>0.2500</td><td>0.0046</td></tr>
+<tr><th scope="row"><i>W</i><sub>3</sub></th><td class="dist">Exp(λ)</td><td>0.5004</td><td>0.5000</td><td>0.2546</td><td>0.2500</td><td>0.0043</td></tr>
+<tr><th scope="row"><i>W</i><sub>5</sub></th><td class="dist">Exp(λ)</td><td>0.5000</td><td>0.5000</td><td>0.2461</td><td>0.2500</td><td>0.0053</td></tr></tbody>
+        </table>
+      </div>
+      <p id="poisson-interpretation">The largest observed CDF difference across the six comparisons is <strong>0.0053</strong> (0.53 percentage points). The arrival curves shift to the right as the event index increases, whereas the gaps at all indices have the same theoretical distribution. The discrepancies between the ECDFs and their theoretical curves reflect finite sampling.</p>
+      <p class="small muted">Sample variance uses denominator <i>M</i>−1. The maximum CDF gap is sup<sub>t</sub> |<i>F̂</i>(<i>t</i>) − <i>F</i>(<i>t</i>)|, calculated from all ordered observations, including times beyond the plot limits. The plots display the ECDFs on a dense grid for readability.</p>
+      <details>
+        <summary>Simulation code</summary>
+        <pre><code id="simulation-code">function makeUniform(seed) {
+  let state = seed &gt;&gt;&gt; 0;
+  return function next() {
+    state = (state + 0x6d2b79f5) &gt;&gt;&gt; 0;
+    let t = Math.imul(state ^ (state &gt;&gt;&gt; 15), state | 1);
+    t ^= t + Math.imul(t ^ (t &gt;&gt;&gt; 7), t | 61);
+    return (((t ^ (t &gt;&gt;&gt; 14)) &gt;&gt;&gt; 0) + 0.5) / 4294967296;
+  };
+}
+
+function poissonOne(uniform) {
+  const u = uniform();
+  let count = 0, mass = Math.exp(-1), cdf = mass;
+  while (u &gt; cdf) {
+    // Poisson(1): P(N = count) = P(N = count - 1) / count.
+    mass /= ++count;
+    cdf += mass;
+  }
+  return count;
+}
+
+function firstArrivals(rate, last, uniform) {
+  const times = [];
+  for (let block = 0; times.length &lt; last; block++) {
+    const count = poissonOne(uniform);
+    const positions = Array.from({length: count}, () =&gt; uniform());
+    positions.sort((a, b) =&gt; a - b);
+    for (const u of positions) {
+      times.push((block + u) / rate); // block length = 1/rate
+      if (times.length === last) break;
+    }
+  }
+  return times;
+}
+
+function simulate(rate, n, indices, seed) {
+  const uniform = makeUniform(seed);
+  const arrival = indices.map(() =&gt; new Float64Array(n));
+  const gap = indices.map(() =&gt; new Float64Array(n));
+  const last = Math.max(...indices);
+  for (let r = 0; r &lt; n; r++) {
+    const t = firstArrivals(rate, last, uniform);
+    indices.forEach((k, j) =&gt; {
+      arrival[j][r] = t[k - 1];
+      gap[j][r] = t[k - 1] - (k === 1 ? 0 : t[k - 2]);
+    });
+  }
+  return {arrival, gap};
+}
+
+function erlangCDF(t, shape, rate) {
+  const z = rate * t;
+  if (z &lt;= 0) return 0;
+  if (shape === 1) return -Math.expm1(-z);
+  let term = 1, sum = 1;
+  for (let j = 1; j &lt; shape; j++) {
+    term *= z / j;
+    sum += term;
+  }
+  return Math.max(0, Math.min(1, 1 - Math.exp(-z) * sum));
+}
+
+function compareDistribution(sample, shape, rate) {
+  const sorted = sample.slice().sort();
+  const n = sorted.length;
+  let mean = 0, ss = 0, distance = 0;
+  sorted.forEach((x, i) =&gt; {
+    const deviation = x - mean;
+    mean += deviation / (i + 1);
+    ss += deviation * (x - mean);
+    const f = erlangCDF(x, shape, rate);
+    // Check the ECDF immediately before and at each jump.
+    distance = Math.max(distance, f - i / n, (i + 1) / n - f);
+  });
+  return {sorted, mean, variance: ss / (n - 1), distance,
+          theoryMean: shape / rate, theoryVariance: shape / (rate * rate)};
+}
+
+const {arrival, gap} = simulate(2, 20000, [1, 3, 5], 20261210);
+console.log(compareDistribution(arrival[1], 3, 2)); // T3
+console.log(compareDistribution(gap[1], 1, 2));     // W3</code></pre>
+      </details>
+    </section>
+
+    <section aria-labelledby="regression-heading">
+      <h2 id="regression-heading">2. Regression with a parabola</h2>
+      <p>To compare the two models on the same observations, fit a line <i>ŷ</i> = <i>b</i><sub>0</sub> + <i>b</i><sub>1</sub><i>x</i> and a parabola <i>ŷ</i> = β<sub>0</sub> + β<sub>1</sub><i>x</i> + β<sub>2</sub><i>x</i>² to the following example. Both use ordinary least squares with an intercept: choose the coefficients that minimize the sum of squared residuals. The parabola is curved in <i>x</i> but linear in the three coefficients.</p>
+      <div class="table-scroll" role="region" aria-label="Regression observations" tabindex="0">
+        <table class="dataset">
+          <caption>Observed data</caption>
+          <tbody id="regression-data"><tr><th scope="row"><i>x</i></th><td>-3</td><td>-2</td><td>-1</td><td>0</td><td>1</td><td>2</td><td>3</td></tr>
+<tr><th scope="row"><i>y</i></th><td>31.5</td><td>15</td><td>6.5</td><td>6</td><td>6.5</td><td>15</td><td>31.5</td></tr></tbody>
+        </table>
+      </div>
+
+      <h3>Fit and coefficient of determination</h3>
+      <div class="equations math">
+        <div>SST = ∑<sub>i</sub>(<i>y</i><sub>i</sub> − <i>ȳ</i>)², &nbsp; SSE = ∑<sub>i</sub>(<i>y</i><sub>i</sub> − <i>ŷ</i><sub>i</sub>)².</div>
+        <div>R² = 1 − SSE/SST, &nbsp; with SST &gt; 0.</div>
+      </div>
+      <p>R² is the fraction of variation about the sample mean explained by the fitted model. The line is a special case of the parabola with β<sub>2</sub> = 0. Adding the quadratic term can therefore only increase or leave unchanged the ordinary R² on the fitting data. A higher in-sample R² does not by itself imply better predictions on new data.</p>
+      <p>The observations are symmetric in <i>x</i>: the <i>y</i> values at <i>x</i> and −<i>x</i> are equal. Their mean is 16, and ∑<sub>i</sub><i>x</i><sub>i</sub><i>y</i><sub>i</sub> = 0, so the fitted line is horizontal. For the parabola, the centered term <i>z</i><sub>i</sub> = <i>x</i><sub>i</sub>² − 4 is orthogonal to the intercept and <i>x</i>. Its fitted coefficient is ∑<sub>i</sub><i>z</i><sub>i</sub><i>y</i><sub>i</sub>/∑<sub>i</sub><i>z</i><sub>i</sub>² = 252/84 = 3. The intercept is 16 − 3 × 4 = 4, and the linear coefficient remains zero.</p>
+      <div class="table-scroll" role="region" aria-label="Regression model comparison" tabindex="0">
+        <table class="fits">
+          <caption>Least squares results on the same data</caption>
+          <thead><tr><th scope="col">Model</th><th scope="col">Fitted equation</th><th scope="col">SSE</th><th scope="col">R²</th><th scope="col"><i>r</i>(<i>y</i>, <i>ŷ</i>)²</th></tr></thead>
+          <tbody id="regression-results"><tr><th scope="row">Line</th><td>ŷ = 16</td><td>763</td><td class="accent">0.000000</td><td>Undefined</td></tr>
+<tr><th scope="row">Parabola</th><td>ŷ = 4 + 3x²</td><td>7</td><td class="accent">0.990826</td><td>0.990826</td></tr></tbody>
+        </table>
+      </div>
+      <figure class="fit-figure">
+        <div id="regression-chart"><svg viewBox="0 0 460 254" role="img" aria-label="Line and parabola fitted to the same data. The horizontal line passes through y = 16. The parabola y = 4 + 3x squared follows the curved pattern in the observations." xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" font-size="12"><title>Line and parabola fitted to the same data</title><desc>The horizontal line passes through y = 16. The parabola y = 4 + 3x squared follows the curved pattern in the observations.</desc><line x1="68.72727272727272" y1="14" x2="68.72727272727272" y2="205" stroke="#e0e9e4"/><text x="68.72727272727272" y="222" text-anchor="middle" fill="#405760">-3</text><line x1="127.81818181818181" y1="14" x2="127.81818181818181" y2="205" stroke="#e0e9e4"/><text x="127.81818181818181" y="222" text-anchor="middle" fill="#405760">-2</text><line x1="186.9090909090909" y1="14" x2="186.9090909090909" y2="205" stroke="#e0e9e4"/><text x="186.9090909090909" y="222" text-anchor="middle" fill="#405760">-1</text><line x1="246" y1="14" x2="246" y2="205" stroke="#e0e9e4"/><text x="246" y="222" text-anchor="middle" fill="#405760">0</text><line x1="305.0909090909091" y1="14" x2="305.0909090909091" y2="205" stroke="#e0e9e4"/><text x="305.0909090909091" y="222" text-anchor="middle" fill="#405760">1</text><line x1="364.1818181818182" y1="14" x2="364.1818181818182" y2="205" stroke="#e0e9e4"/><text x="364.1818181818182" y="222" text-anchor="middle" fill="#405760">2</text><line x1="423.2727272727273" y1="14" x2="423.2727272727273" y2="205" stroke="#e0e9e4"/><text x="423.2727272727273" y="222" text-anchor="middle" fill="#405760">3</text><line x1="51" y1="205" x2="441" y2="205" stroke="#e0e9e4"/><text x="44" y="209" text-anchor="end" fill="#405760">0</text><line x1="51" y1="150.42857142857144" x2="441" y2="150.42857142857144" stroke="#e0e9e4"/><text x="44" y="154.42857142857144" text-anchor="end" fill="#405760">10</text><line x1="51" y1="95.85714285714286" x2="441" y2="95.85714285714286" stroke="#e0e9e4"/><text x="44" y="99.85714285714286" text-anchor="end" fill="#405760">20</text><line x1="51" y1="41.285714285714306" x2="441" y2="41.285714285714306" stroke="#e0e9e4"/><text x="44" y="45.285714285714306" text-anchor="end" fill="#405760">30</text><line x1="51" y1="205" x2="441" y2="205" stroke="#748a83"/><line x1="51" y1="14" x2="51" y2="205" stroke="#748a83"/><path d="M62.82 117.69L65.87 117.69L68.92 117.69L71.98 117.69L75.03 117.69L78.08 117.69L81.14 117.69L84.19 117.69L87.24 117.69L90.30 117.69L93.35 117.69L96.40 117.69L99.45 117.69L102.51 117.69L105.56 117.69L108.61 117.69L111.67 117.69L114.72 117.69L117.77 117.69L120.83 117.69L123.88 117.69L126.93 117.69L129.98 117.69L133.04 117.69L136.09 117.69L139.14 117.69L142.20 117.69L145.25 117.69L148.30 117.69L151.36 117.69L154.41 117.69L157.46 117.69L160.52 117.69L163.57 117.69L166.62 117.69L169.67 117.69L172.73 117.69L175.78 117.69L178.83 117.69L181.89 117.69L184.94 117.69L187.99 117.69L191.05 117.69L194.10 117.69L197.15 117.69L200.20 117.69L203.26 117.69L206.31 117.69L209.36 117.69L212.42 117.69L215.47 117.69L218.52 117.69L221.58 117.69L224.63 117.69L227.68 117.69L230.73 117.69L233.79 117.69L236.84 117.69L239.89 117.69L242.95 117.69L246.00 117.69L249.05 117.69L252.11 117.69L255.16 117.69L258.21 117.69L261.27 117.69L264.32 117.69L267.37 117.69L270.42 117.69L273.48 117.69L276.53 117.69L279.58 117.69L282.64 117.69L285.69 117.69L288.74 117.69L291.80 117.69L294.85 117.69L297.90 117.69L300.95 117.69L304.01 117.69L307.06 117.69L310.11 117.69L313.17 117.69L316.22 117.69L319.27 117.69L322.33 117.69L325.38 117.69L328.43 117.69L331.48 117.69L334.54 117.69L337.59 117.69L340.64 117.69L343.70 117.69L346.75 117.69L349.80 117.69L352.86 117.69L355.91 117.69L358.96 117.69L362.02 117.69L365.07 117.69L368.12 117.69L371.17 117.69L374.23 117.69L377.28 117.69L380.33 117.69L383.39 117.69L386.44 117.69L389.49 117.69L392.55 117.69L395.60 117.69L398.65 117.69L401.70 117.69L404.76 117.69L407.81 117.69L410.86 117.69L413.92 117.69L416.97 117.69L420.02 117.69L423.08 117.69L426.13 117.69L429.18 117.69" fill="none" stroke="#a3481c" stroke-width="2.2" stroke-opacity="1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" stroke-dashoffset="0"/><path d="M62.82 25.84L65.87 31.04L68.92 36.16L71.98 41.18L75.03 46.12L78.08 50.97L81.14 55.73L84.19 60.41L87.24 65.00L90.30 69.50L93.35 73.91L96.40 78.24L99.45 82.48L102.51 86.63L105.56 90.70L108.61 94.67L111.67 98.56L114.72 102.37L117.77 106.08L120.83 109.71L123.88 113.25L126.93 116.70L129.98 120.06L133.04 123.34L136.09 126.53L139.14 129.64L142.20 132.65L145.25 135.58L148.30 138.42L151.36 141.17L154.41 143.84L157.46 146.42L160.52 148.91L163.57 151.31L166.62 153.63L169.67 155.86L172.73 158.00L175.78 160.05L178.83 162.02L181.89 163.90L184.94 165.69L187.99 167.39L191.05 169.01L194.10 170.54L197.15 171.98L200.20 173.34L203.26 174.61L206.31 175.79L209.36 176.88L212.42 177.88L215.47 178.80L218.52 179.63L221.58 180.37L224.63 181.03L227.68 181.60L230.73 182.08L233.79 182.47L236.84 182.78L239.89 183.00L242.95 183.13L246.00 183.17L249.05 183.13L252.11 183.00L255.16 182.78L258.21 182.47L261.27 182.08L264.32 181.60L267.37 181.03L270.42 180.37L273.48 179.63L276.53 178.80L279.58 177.88L282.64 176.88L285.69 175.79L288.74 174.61L291.80 173.34L294.85 171.98L297.90 170.54L300.95 169.01L304.01 167.39L307.06 165.69L310.11 163.90L313.17 162.02L316.22 160.05L319.27 158.00L322.33 155.86L325.38 153.63L328.43 151.31L331.48 148.91L334.54 146.42L337.59 143.84L340.64 141.17L343.70 138.42L346.75 135.58L349.80 132.65L352.86 129.64L355.91 126.53L358.96 123.34L362.02 120.06L365.07 116.70L368.12 113.25L371.17 109.71L374.23 106.08L377.28 102.37L380.33 98.56L383.39 94.67L386.44 90.70L389.49 86.63L392.55 82.48L395.60 78.24L398.65 73.91L401.70 69.50L404.76 65.00L407.81 60.41L410.86 55.73L413.92 50.97L416.97 46.12L420.02 41.18L423.08 36.16L426.13 31.04L429.18 25.84" fill="none" stroke="#08796d" stroke-width="2.5" stroke-opacity="1" stroke-linecap="round" stroke-linejoin="round"/><circle cx="68.72727272727272" cy="33.099999999999994" r="4" fill="#243d48" stroke="white" stroke-width="1.1"/><circle cx="127.81818181818181" cy="123.14285714285715" r="4" fill="#243d48" stroke="white" stroke-width="1.1"/><circle cx="186.9090909090909" cy="169.5285714285714" r="4" fill="#243d48" stroke="white" stroke-width="1.1"/><circle cx="246" cy="172.25714285714287" r="4" fill="#243d48" stroke="white" stroke-width="1.1"/><circle cx="305.0909090909091" cy="169.5285714285714" r="4" fill="#243d48" stroke="white" stroke-width="1.1"/><circle cx="364.1818181818182" cy="123.14285714285715" r="4" fill="#243d48" stroke="white" stroke-width="1.1"/><circle cx="423.2727272727273" cy="33.099999999999994" r="4" fill="#243d48" stroke="white" stroke-width="1.1"/><text x="246" y="246" text-anchor="middle" fill="#405760">Predictor x</text><g transform="translate(13 109.5) rotate(-90)"><text x="0" y="0" text-anchor="middle" fill="#405760">Response y</text></g></svg></div>
+        <div class="legend" aria-hidden="true">
+          <span style="color:#243d48"><b class="point"></b>Observations</span>
+          <span style="color:#a3481c"><b class="swatch dashed"></b>Line</span>
+          <span style="color:#08796d"><b class="swatch"></b>Parabola</span>
+        </div>
+        <figcaption>The parabola accounts for the symmetric curvature. Positive and negative contributions to the raw <i>x</i>, <i>y</i> covariance cancel.</figcaption>
+      </figure>
+      <p>Here SST = 763 and <i>r</i>(<i>x</i>, <i>y</i>) = 0. The quadratic fit explains <strong>756/763 ≈ 99.08%</strong> of the observed variation, even though the raw Pearson correlation is zero.</p>
+
+      <h3>When is R² a squared Pearson correlation?</h3>
+      <p><strong>Correlation between <i>x</i> and <i>y</i>.</strong> Let <i>x</i><sub>c</sub> and <i>y</i><sub>c</sub> be the centered data vectors, both nonzero. The centered fitted line is the projection of <i>y</i><sub>c</sub> onto <i>x</i><sub>c</sub>, with coefficient (<i>x</i><sub>c</sub>·<i>y</i><sub>c</sub>)/‖<i>x</i><sub>c</sub>‖². Dividing its squared length by ‖<i>y</i><sub>c</sub>‖² gives exactly <i>r</i>(<i>x</i>, <i>y</i>)².</p>
+      <p>For the quadratic fit, let <i>z</i> be the residual from fitting <i>x</i>² on an intercept and <i>x</i>. It isolates the part of <i>x</i>² that is orthogonal to the line’s predictors. When <i>z</i> ≠ 0, the parabola adds the projection of <i>y</i><sub>c</sub> onto <i>z</i>. The two projections are orthogonal, so</p>
+      <div class="equations math">R²<sub>quadratic</sub> − <i>r</i>(<i>x</i>, <i>y</i>)² = (<i>z</i>·<i>y</i><sub>c</sub>)² / (‖<i>z</i>‖² · SST).</div>
+      <p>With at least three distinct <i>x</i> values, equality holds exactly when <i>z</i>·<i>y</i><sub>c</sub> = 0, equivalently when the fitted β<sub>2</sub> is zero. With exactly two distinct <i>x</i> values, <i>x</i>² is already a linear combination of the intercept and <i>x</i> on the sample. In that case the fitted values and R² coincide, although the three quadratic coefficients are not individually identifiable.</p>
+      <p><strong>Correlation between <i>y</i> and <i>ŷ</i>.</strong> For either least squares model with an intercept, the residual vector <i>e</i> has mean zero and is orthogonal to the centered fitted vector <i>g</i> = <i>ŷ</i> − <i>ȳ</i>. Thus <i>y</i><sub>c</sub> = <i>g</i> + <i>e</i> and <i>y</i><sub>c</sub>·<i>g</i> = ‖<i>g</i>‖². Consequently, when the fitted values are nonconstant,</p>
+      <div class="equations math"><i>r</i>(<i>y</i>, <i>ŷ</i>)² = ‖<i>g</i>‖²/‖<i>y</i><sub>c</sub>‖² = 1 − SSE/SST = R².</div>
+      <p>The line in this example has constant fitted values: its R² is zero, but <i>r</i>(<i>y</i>, <i>ŷ</i>) is undefined. These identities use the data on which the models were fitted and the intercept; they need not hold for predictions on a new sample or regression through the origin.</p>
+      <details>
+        <summary>Regression calculation code</summary>
+        <pre><code id="regression-code">function dot(a, b) {
+  return a.reduce((sum, value, i) =&gt; sum + value * b[i], 0);
+}
+
+function mean(values) {
+  return values.reduce((sum, v) =&gt; sum + v, 0) / values.length;
+}
+
+function leastSquares(x, y) {
+  const xBar = mean(x), yBar = mean(y);
+  const q = x.map(v =&gt; v * v), qBar = mean(q);
+  const xc = x.map(v =&gt; v - xBar), yc = y.map(v =&gt; v - yBar);
+  const qc = q.map(v =&gt; v - qBar);
+  const sxx = dot(xc, xc), sst = dot(yc, yc);
+  if (sxx === 0 || sst === 0) throw new Error(&quot;Nonconstant x and y are required.&quot;);
+
+  const xy = dot(xc, yc);
+  const slope = xy / sxx;
+  const gamma = dot(xc, qc) / sxx;
+  // Orthogonalize x² against 1 and x before fitting the quadratic term.
+  const z = qc.map((v, i) =&gt; v - gamma * xc[i]);
+  const zz = dot(z, z);
+  const hasCurvatureColumn = new Set(x).size &gt;= 3;
+  const beta2 = hasCurvatureColumn ? dot(z, yc) / zz : 0;
+  const beta1 = slope - beta2 * gamma;
+  const beta0 = yBar - beta1 * xBar - beta2 * qBar;
+  const line = [yBar - slope * xBar, slope, 0];
+  const parabola = [beta0, beta1, beta2];
+
+  function evaluateModel(beta, withQuadratic) {
+    const fittedCentered = xc.map((v, i) =&gt; slope * v + (withQuadratic ? beta2 * z[i] : 0));
+    const residual = yc.map((v, i) =&gt; v - fittedCentered[i]);
+    const sse = dot(residual, residual);
+    const fitSS = dot(fittedCentered, fittedCentered);
+    return {beta, sse, r2: 1 - sse / sst,
+            fittedCorrelationSquared: fitSS === 0 ? null : dot(yc, fittedCentered) ** 2 / (sst * fitSS)};
+  }
+  return {sst, rawCorrelation: xy / Math.sqrt(sxx * sst),
+          line: evaluateModel(line, false), parabola: evaluateModel(parabola, true)};
+}
+
+console.log(leastSquares([-3,-2,-1,0,1,2,3], [31.5,15,6.5,6,6.5,15,31.5]));</code></pre>
+      </details>
+    </section>
+  </main>
+  <footer>
+    <p><strong>References.</strong> H. Pishro-Nik, <a href="https://www.probabilitycourse.com/chapter11/11_1_2_basic_concepts_of_the_poisson_process.php">Basic Concepts of the Poisson Process</a>; Penn State STAT 800, <a href="https://online.stat.psu.edu/stat800/Lesson08">Regression (General Linear Models Part I)</a>.</p>
+  </footer>
+  <script>
+  "use strict";
+
+const SEED = 20261210;
+const DEFAULT_RATE = 2;
+const DEFAULT_PATHS = 20000;
+const SELECTED = [1, 3, 5];
+const COLORS = ["#08796d", "#a3481c", "#6046a0"];
+const DARK = "#243d48";
+
+// Mulberry32: a deterministic source of values strictly between 0 and 1.
+function makeUniform(seed) {
+  let state = seed >>> 0;
+  return function next() {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), state | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return (((t ^ (t >>> 14)) >>> 0) + 0.5) / 4294967296;
+  };
+}
+
+function poissonOne(uniform) {
+  const u = uniform();
+  let count = 0, mass = Math.exp(-1), cdf = mass;
+  while (u > cdf) {
+    // Poisson(1): P(N = count) = P(N = count - 1) / count.
+    mass /= ++count;
+    cdf += mass;
+  }
+  return count;
+}
+
+function firstArrivals(rate, last, uniform) {
+  const times = [];
+  for (let block = 0; times.length < last; block++) {
+    const count = poissonOne(uniform);
+    const positions = Array.from({length: count}, () => uniform());
+    positions.sort((a, b) => a - b);
+    for (const u of positions) {
+      times.push((block + u) / rate); // block length = 1/rate
+      if (times.length === last) break;
+    }
+  }
+  return times;
+}
+
+function simulate(rate, n, indices, seed) {
+  const uniform = makeUniform(seed);
+  const arrival = indices.map(() => new Float64Array(n));
+  const gap = indices.map(() => new Float64Array(n));
+  const last = Math.max(...indices);
+  for (let r = 0; r < n; r++) {
+    const t = firstArrivals(rate, last, uniform);
+    indices.forEach((k, j) => {
+      arrival[j][r] = t[k - 1];
+      gap[j][r] = t[k - 1] - (k === 1 ? 0 : t[k - 2]);
+    });
+  }
+  return {arrival, gap};
+}
+
+function erlangCDF(t, shape, rate) {
+  const z = rate * t;
+  if (z <= 0) return 0;
+  if (shape === 1) return -Math.expm1(-z);
+  let term = 1, sum = 1;
+  for (let j = 1; j < shape; j++) {
+    term *= z / j;
+    sum += term;
+  }
+  return Math.max(0, Math.min(1, 1 - Math.exp(-z) * sum));
+}
+
+function compareDistribution(sample, shape, rate) {
+  const sorted = sample.slice().sort();
+  const n = sorted.length;
+  let mean = 0, ss = 0, distance = 0;
+  sorted.forEach((x, i) => {
+    const deviation = x - mean;
+    mean += deviation / (i + 1);
+    ss += deviation * (x - mean);
+    const f = erlangCDF(x, shape, rate);
+    // Check the ECDF immediately before and at each jump.
+    distance = Math.max(distance, f - i / n, (i + 1) / n - f);
+  });
+  return {sorted, mean, variance: ss / (n - 1), distance,
+          theoryMean: shape / rate, theoryVariance: shape / (rate * rate)};
+}
+
+function dot(a, b) {
+  return a.reduce((sum, value, i) => sum + value * b[i], 0);
+}
+
+function mean(values) {
+  return values.reduce((sum, v) => sum + v, 0) / values.length;
+}
+
+function leastSquares(x, y) {
+  const xBar = mean(x), yBar = mean(y);
+  const q = x.map(v => v * v), qBar = mean(q);
+  const xc = x.map(v => v - xBar), yc = y.map(v => v - yBar);
+  const qc = q.map(v => v - qBar);
+  const sxx = dot(xc, xc), sst = dot(yc, yc);
+  if (sxx === 0 || sst === 0) throw new Error("Nonconstant x and y are required.");
+
+  const xy = dot(xc, yc);
+  const slope = xy / sxx;
+  const gamma = dot(xc, qc) / sxx;
+  // Orthogonalize x² against 1 and x before fitting the quadratic term.
+  const z = qc.map((v, i) => v - gamma * xc[i]);
+  const zz = dot(z, z);
+  const hasCurvatureColumn = new Set(x).size >= 3;
+  const beta2 = hasCurvatureColumn ? dot(z, yc) / zz : 0;
+  const beta1 = slope - beta2 * gamma;
+  const beta0 = yBar - beta1 * xBar - beta2 * qBar;
+  const line = [yBar - slope * xBar, slope, 0];
+  const parabola = [beta0, beta1, beta2];
+
+  function evaluateModel(beta, withQuadratic) {
+    const fittedCentered = xc.map((v, i) => slope * v + (withQuadratic ? beta2 * z[i] : 0));
+    const residual = yc.map((v, i) => v - fittedCentered[i]);
+    const sse = dot(residual, residual);
+    const fitSS = dot(fittedCentered, fittedCentered);
+    return {beta, sse, r2: 1 - sse / sst,
+            fittedCorrelationSquared: fitSS === 0 ? null : dot(yc, fittedCentered) ** 2 / (sst * fitSS)};
+  }
+  return {sst, rawCorrelation: xy / Math.sqrt(sxx * sst),
+          line: evaluateModel(line, false), parabola: evaluateModel(parabola, true)};
+}
+
+const DEMO_X = [-3, -2, -1, 0, 1, 2, 3];
+const DEMO_Y = [31.5, 15, 6.5, 6, 6.5, 15, 31.5];
+const tickFormat = n => Number(n.toPrecision(4)).toString();
+const fixed = (n, digits = 4) => (Math.abs(n) < 0.5 * 10 ** -digits ? 0 : n).toFixed(digits);
+const escapeHTML = s => String(s).replace(/[&<>"']/g, c =>
+  ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
+
+function ecdfPoints(sorted, maxTime, steps) {
+  let i = 0;
+  return Array.from({length: steps + 1}, (_, j) => {
+    const t = maxTime * j / steps;
+    while (i < sorted.length && sorted[i] <= t) i++;
+    return [t, i / sorted.length];
+  });
+}
+
+function path(points, x, y, color, options = {}) {
+  const coords = points.map(([u, v]) => [x(u).toFixed(2), y(v).toFixed(2)]);
+  const d = coords.map(([a, b], i) => i === 0 ? "M" + a + " " + b :
+    options.step ? "H" + a + "V" + b : "L" + a + " " + b).join("");
+  return '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="' +
+    (options.width || 2.2) + '" stroke-opacity="' + (options.opacity ?? 1) +
+    '" stroke-linecap="round" stroke-linejoin="round"' +
+    (options.dash ? ' stroke-dasharray="' + options.dash + '" stroke-dashoffset="' +
+      (options.offset || 0) + '"' : '') + '/>';
+}
+
+function chart({title, description, xDomain, yDomain, xTicks, yTicks, xLabel, yLabel, draw}) {
+  const width = 460, height = 254, left = 51, top = 14, right = 441, bottom = 205;
+  const x = t => left + (t - xDomain[0]) / (xDomain[1] - xDomain[0]) * (right - left);
+  const y = t => bottom - (t - yDomain[0]) / (yDomain[1] - yDomain[0]) * (bottom - top);
+  const text = (s, a, b, anchor = "middle") => '<text x="' + a + '" y="' + b +
+    '" text-anchor="' + anchor + '" fill="#405760">' + escapeHTML(s) + '</text>';
+  const line = (a, b, c, d, stroke) => '<line x1="' + a + '" y1="' + b +
+    '" x2="' + c + '" y2="' + d + '" stroke="' + stroke + '"/>';
+  const grid = xTicks.map(t => line(x(t), top, x(t), bottom, "#e0e9e4") +
+    text(tickFormat(t), x(t), bottom + 17)).join("") +
+    yTicks.map(t => line(left, y(t), right, y(t), "#e0e9e4") +
+      text(tickFormat(t), left - 7, y(t) + 4, "end")).join("");
+  return '<svg viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="' +
+    escapeHTML(title + ". " + description) + '" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" font-size="12">' +
+    '<title>' + escapeHTML(title) + '</title><desc>' + escapeHTML(description) + '</desc>' +
+    grid + line(left, bottom, right, bottom, "#748a83") + line(left, top, left, bottom, "#748a83") +
+    draw(x, y) + text(xLabel, (left + right) / 2, height - 8) +
+    '<g transform="translate(13 ' + (top + bottom) / 2 + ') rotate(-90)">' +
+    text(yLabel, 0, 0) + '</g></svg>';
+}
+
+function cdfChart(rate, series, arrivals) {
+  const limit = (arrivals ? 16 : 6) / rate;
+  const xTicks = Array.from({length: 5}, (_, i) => i * limit / 4);
+  const theory = arrivals ? series : [{shape: 1, color: DARK}];
+  return chart({
+    title: arrivals ? "Arrival time cumulative distributions" : "Interarrival time cumulative distributions",
+    description: arrivals ? "The first, third and fifth arrival ECDFs track their Gamma CDFs." :
+      "The third and fifth gap ECDFs are compared with the same exponential CDF.",
+    xDomain: [0, limit], yDomain: [0, 1], xTicks, yTicks: [0, .25, .5, .75, 1],
+    xLabel: "Time t", yLabel: "CDF",
+    draw(x, y) {
+      const modelLines = theory.map(({shape, color}) => {
+        const points = Array.from({length: 241}, (_, i) => {
+          const t = limit * i / 240;
+          return [t, erlangCDF(t, shape, rate)];
+        });
+        return path(points, x, y, color, {opacity: arrivals ? .52 : .8});
+      }).join("");
+      return modelLines + series.map((s, j) => path(ecdfPoints(s.sorted, limit, 240),
+        x, y, s.color, {step: true, width: 1.65, dash: "5 4", offset: j * 4})).join("");
+    }
+  });
+}
+
+function simulationOutput(rate, paths) {
+  const values = simulate(rate, paths, SELECTED, SEED);
+  const all = ["arrival", "gap"].flatMap(type => values[type].map((sample, j) => {
+    const arrival = type === "arrival", k = SELECTED[j], shape = arrival ? k : 1;
+    return {type, k, shape, color: COLORS[j], ...compareDistribution(sample, shape, rate)};
+  }));
+  const maxGap = Math.max(...all.map(x => x.distance));
+  const body = all.map(s => "<tr><th scope=\"row\"><i>" + (s.type === "arrival" ? "T" : "W") +
+    "</i><sub>" + s.k + "</sub></th><td class=\"dist\">" + (s.type === "arrival" ?
+      "Gamma(" + s.shape + ", λ)" : "Exp(λ)") + "</td>" +
+    [s.mean, s.theoryMean, s.variance, s.theoryVariance, s.distance].map(x =>
+      "<td>" + fixed(x) + "</td>").join("") + "</tr>").join("\n");
+  return {
+    RUN_SUMMARY: new Intl.NumberFormat("en-US").format(paths) + " paths · λ = " + rate +
+      " · seed " + SEED + ". Re-running with the same settings reproduces the results.",
+    ARRIVAL_CHART: cdfChart(rate, all.filter(s => s.type === "arrival"), true),
+    GAP_CHART: cdfChart(rate, all.filter(s => s.type === "gap" && s.k !== 1), false),
+    POISSON_RESULTS: body,
+    POISSON_INTERPRETATION: "The largest observed CDF difference across the six comparisons is <strong>" +
+      fixed(maxGap) + "</strong> (" + fixed(100 * maxGap, 2) +
+      " percentage points). The arrival curves shift to the right as the event index increases, " +
+      "whereas the gaps at all indices have the same theoretical distribution. The discrepancies " +
+      "between the ECDFs and their theoretical curves reflect finite sampling."
+  };
+}
+
+function regressionOutput() {
+  const x = DEMO_X, y = DEMO_Y, fit = leastSquares(x, y);
+  const displayBeta = (beta, quadratic) => {
+    let s = "ŷ = " + tickFormat(beta[0]);
+    for (let j = 1; j <= (quadratic ? 2 : 1); j++) {
+      if (beta[j] !== 0) s += (beta[j] < 0 ? " − " : " + ") +
+        tickFormat(Math.abs(beta[j])) + (j === 1 ? "x" : "x²");
+    }
+    return s;
+  };
+  const numbers = [x, y].map((r, i) => '<tr><th scope="row"><i>' + (i ? "y" : "x") +
+    "</i></th>" + r.map(n => "<td>" + n + "</td>").join("") + "</tr>").join("\n");
+  const rows = [fit.line, fit.parabola].map((m, i) => '<tr><th scope="row">' +
+    (i === 0 ? "Line" : "Parabola") + "</th><td>" + displayBeta(m.beta, i === 1) +
+    "</td><td>" + tickFormat(m.sse) + '</td><td class="accent">' + fixed(m.r2, 6) +
+    "</td><td>" + (m.fittedCorrelationSquared === null ? "Undefined" :
+      fixed(m.fittedCorrelationSquared, 6)) + "</td></tr>").join("\n");
+  return {
+    REGRESSION_DATA: numbers,
+    REGRESSION_RESULTS: rows,
+    REGRESSION_CHART: chart({
+      title: "Line and parabola fitted to the same data",
+      description: "The horizontal line passes through y = 16. The parabola y = 4 + 3x squared follows the curved pattern in the observations.",
+      xDomain: [-3.3, 3.3], yDomain: [0, 35],
+      xTicks: x, yTicks: [0, 10, 20, 30], xLabel: "Predictor x", yLabel: "Response y",
+      draw(sx, sy) {
+        const curve = b => Array.from({length: 121}, (_, j) => {
+          const t = -3.1 + 6.2 * j / 120;
+          return [t, b[0] + b[1] * t + b[2] * t * t];
+        });
+        return path(curve(fit.line.beta), sx, sy, COLORS[1], {dash: "6 5"}) +
+          path(curve(fit.parabola.beta), sx, sy, COLORS[0], {width: 2.5}) +
+          x.map((t, i) => '<circle cx="' + sx(t) + '" cy="' + sy(y[i]) +
+            '" r="4" fill="' + DARK + '" stroke="white" stroke-width="1.1"/>').join("");
+      }
+    })
+  };
+}
+
+function displayedCode() {
+  return {
+    SIMULATION_CODE: escapeHTML([makeUniform, poissonOne, firstArrivals, simulate,
+      erlangCDF, compareDistribution].map(fn => fn.toString()).join("\n\n") +
+      "\n\nconst {arrival, gap} = simulate(2, 20000, [1, 3, 5], 20261210);\n" +
+      "console.log(compareDistribution(arrival[1], 3, 2)); // T3\n" +
+      "console.log(compareDistribution(gap[1], 1, 2));     // W3"),
+    REGRESSION_CODE: escapeHTML([dot, mean, leastSquares].map(fn => fn.toString()).join("\n\n") +
+      "\n\nconsole.log(leastSquares(" + JSON.stringify(DEMO_X) + ", " + JSON.stringify(DEMO_Y) + "));")
+  };
+}
+
+if (typeof document !== "undefined") {
+  document.getElementById("simulation").addEventListener("submit", event => {
+    event.preventDefault();
+    const rateInput = document.getElementById("rate");
+    const pathsInput = document.getElementById("paths");
+    if (!rateInput.reportValidity() || !pathsInput.reportValidity()) return;
+    const result = simulationOutput(rateInput.valueAsNumber, pathsInput.valueAsNumber);
+    const ids = {RUN_SUMMARY: "run-summary", ARRIVAL_CHART: "arrival-chart", GAP_CHART: "gap-chart",
+      POISSON_RESULTS: "poisson-results", POISSON_INTERPRETATION: "poisson-interpretation"};
+    for (const [key, id] of Object.entries(ids)) document.getElementById(id).innerHTML = result[key];
+  });
+}
+  </script>
+</body>
+</html>
